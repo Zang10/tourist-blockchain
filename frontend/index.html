@@ -1,0 +1,440 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Decentralized Tourist Identity Verification System</title>
+
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1050px; margin: 20px auto; padding: 0 12px; background:#fafafa; }
+    h1 { margin: 0 0 6px; }
+    .muted { color:#6b7280; font-size:14px; }
+    .grid { display:grid; grid-template-columns: 1fr; gap: 12px; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:16px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { font-size: 13px; color:#374151; }
+    input, textarea, select { width:100%; padding:10px; border:1px solid #e5e7eb; border-radius:12px; box-sizing:border-box; }
+textarea {
+  min-height: 90px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  resize: none;
+}
+    button { padding:10px 12px; border:0; border-radius:12px; cursor:pointer; }
+    .primary { background:#111827; color:#fff; }
+    .ghost { background:#f3f4f6; }
+    .pillbar { display:flex; gap:8px; margin: 10px 0 0; flex-wrap: wrap; }
+    .pill { padding:8px 10px; border-radius: 999px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; }
+    .pill.active { background:#111827; color:#fff; border-color:#111827; }
+    code { background:#f3f4f6; padding:2px 6px; border-radius:8px; }
+    .ok { color:#047857; font-weight:700; }
+    .bad { color:#b91c1c; font-weight:700; }
+    .kv { display:grid; grid-template-columns: 140px 1fr; gap: 6px 10px; }
+    .kv b { color:#111827; }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+ <h1 style="margin-bottom:10px;">Decentralized Tourist Identity Verification System</h1>
+  <div class="muted">Blockchain-based decentralized identity system for tourist credential issuance, verification, and revocation using wallet-based consent.</div>
+
+  <div class="grid" style="margin-top:12px;">
+    <div class="card">
+      <div class="row">
+        <div>
+          <button id="btnConnect" class="primary">Connect MetaMask</button>
+          <div class="muted small" id="netInfo" style="margin-top:8px;">Network: —</div>
+        </div>
+        <div class="kv">
+          <b>Account</b><span id="account">—</span>
+          <b>Contract</b><code id="contractAddr">—</code>
+          <b>Status</b><span id="status">—</span>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label>Deployed Contract Address</label>
+        <input id="addrInput" placeholder="Paste TouristDID deployed address (0x...)" />
+      </div>
+
+      <div class="pillbar">
+        <div class="pill active" data-tab="tourist">Tourist</div>
+        <div class="pill" data-tab="issuer">Issuer</div>
+        <div class="pill" data-tab="verifier">Verifier</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="tab-tourist" class="card" style="margin-top:12px;">
+    <h3 style="margin-top:0;">Tourist Credential Generation</h3>
+    <div class="row">
+      <div>
+        <label>Name</label>
+        <input id="tName" placeholder="Full name" />
+      </div>
+      <div>
+        <label>Nationality</label>
+        <input id="tNat" placeholder="Country" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Credential Type</label>
+        <select id="tType">
+          <option value="VISA_STATUS">VISA_STATUS</option>
+          <option value="VACCINATION">VACCINATION</option>
+          <option value="AGE_PROOF">AGE_PROOF</option>
+        </select>
+      </div>
+      <div>
+        <label>Nonce (unique value)</label>
+        <input id="tSalt" placeholder="e.g., 2026-01-01-01" />
+      </div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <label>Credential JSON (auto-generated, you can edit)</label>
+      <textarea id="tJson"></textarea>
+      <div class="muted small">We anchor only the hash on-chain (privacy). Off-chain JSON can be stored in IPFS later.</div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <button id="btnMake" class="ghost">Generate JSON</button>
+      </div>
+      <div>
+        <button id="btnHash" class="primary">Compute credId + hash</button>
+      </div>
+    </div>
+
+    <div class="kv" style="margin-top:12px;">
+      <b>Subject</b><span id="tSubject">—</span>
+      <b>credId</b><code id="tCredId">—</code>
+      <b>hash</b><code id="tHash">—</code>
+    </div>
+
+    <div style="margin-top:12px;">
+      <h4 style="margin:0 0 6px;">Consent Signature (Tourist Approval)</h4>
+      <div class="muted small">Tourist signs: “I approve verification of credId … for verifier …”. Verifier checks signature + contract status.</div>
+      <div class="row" style="margin-top:8px;">
+        <div>
+          <label>Verifier Address (who is requesting verification)</label>
+          <input id="tVerifierAddr" placeholder="0x..." />
+        </div>
+        <div>
+          <button id="btnSign" class="primary" style="margin-top:22px;">Sign Approval</button>
+        </div>
+      </div>
+      <div class="muted small" style="margin-top:8px;">Signature:</div>
+      <textarea id="tSig" placeholder="Signature will appear here"></textarea>
+    </div>
+  </div>
+
+  <div id="tab-issuer" class="card" style="margin-top:12px; display:none;">
+    <h3 style="margin-top:0;">Credential Issuance Authority</h3>
+
+    <div class="row">
+      <div>
+        <label>Trusted Issuer Address (owner only)</label>
+        <input id="iIssuerAddr" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Action</label>
+        <div class="row">
+          <button id="btnTrust" class="primary">Authorize</button>
+          <button id="btnUntrust" class="ghost">Revoke authorization</button>
+        </div>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #e5e7eb; margin:14px 0;" />
+
+    <div class="row">
+      <div>
+        <label>Subject (tourist wallet address)</label>
+        <input id="iSubject" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Expiry (Unix time, 0 = none)</label>
+        <input id="iExp" placeholder="0" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Credential ID (bytes32)</label>
+        <input id="iCredId" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Credential hash (bytes32)</label>
+        <input id="iHash" placeholder="0x..." />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <button id="btnIssue" class="primary">Issue & Anchor</button>
+      <button id="btnRevoke" class="ghost">Revoke Credential</button>
+    </div>
+
+    <div id="issuerLog" class="muted small" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="tab-verifier" class="card" style="margin-top:12px; display:none;">
+    <h3 style="margin-top:0;">Credential Verification Interface</h3>
+
+    <div class="row">
+      <div>
+        <label>Tourist Address (subject)</label>
+        <input id="vSubject" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Verifier address (requester)</label>
+        <input id="vVerifier" placeholder="0x..." />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <div>
+        <label>Credential ID (bytes32)</label>
+        <input id="vCredId" placeholder="0x..." />
+      </div>
+      <div>
+        <label>Credential hash (bytes32)</label>
+        <input id="vHash" placeholder="0x..." />
+      </div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <label>Tourist Approval Signature</label>
+      <textarea id="vSig" placeholder="Paste signature from Tourist tab"></textarea>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <button id="btnVerify" class="primary">Verify (Consent + On-chain)</button>
+      <button id="btnFetch" class="ghost">Fetch on-chain record</button>
+    </div>
+
+    <div id="verifierOut" class="muted" style="margin-top:10px;"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <script>
+    // ====== Minimal ABI for functions we use ======
+    const ABI = [
+      "function owner() view returns (address)",
+      "function trustedIssuer(address) view returns (bool)",
+      "function setTrustedIssuer(address issuer, bool isTrusted)",
+      "function issueCredential(bytes32 credId, address subject, bytes32 hash, uint64 expiresAt)",
+      "function revokeCredential(bytes32 credId)",
+      "function getCredential(bytes32 credId) view returns (tuple(address subject,address issuer,bytes32 hash,uint64 issuedAt,uint64 expiresAt,bool revoked))",
+      "function verifyCredential(bytes32 credId, bytes32 expectedHash) view returns (bool ok, string reason, tuple(address subject,address issuer,bytes32 hash,uint64 issuedAt,uint64 expiresAt,bool revoked) c)"
+    ];
+
+    let provider, signer, account, contract;
+
+    const el = (id) => document.getElementById(id);
+
+    function setStatus(text, ok) {
+      el("status").textContent = text;
+      el("status").className = ok ? "ok" : "bad";
+    }
+
+    function showTab(name) {
+      ["tourist","issuer","verifier"].forEach(t => {
+        el("tab-" + t).style.display = (t === name) ? "block" : "none";
+        document.querySelector(`.pill[data-tab="${t}"]`).classList.toggle("active", t === name);
+      });
+    }
+
+    document.querySelectorAll(".pill").forEach(p => p.addEventListener("click", () => showTab(p.dataset.tab)));
+
+    async function connectWallet() {
+      const addr = el("addrInput").value.trim();
+      if (!addr || !addr.startsWith("0x") || addr.length !== 42) {
+        setStatus("Paste deployed contract address first", false);
+        return;
+      }
+      if (!window.ethereum) {
+        setStatus("MetaMask not found", false);
+        return;
+      }
+
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      signer = provider.getSigner();
+      account = await signer.getAddress();
+      el("account").textContent = account;
+
+      const net = await provider.getNetwork();
+      el("netInfo").textContent = `Network: ${net.name} (chainId ${net.chainId})`;
+
+      el("contractAddr").textContent = addr;
+
+      // check if contract exists on this network
+    // ✅ use direct RPC to check contract code (avoids MetaMask mismatch)
+const rpc = new ethers.providers.JsonRpcProvider("http://127.0.0.1:8545");
+const code = await rpc.getCode(addr);
+
+if (!code || code === "0x") {
+  setStatus("Not available on current network ❌", false);
+  return;
+}
+      contract = new ethers.Contract(addr, ABI, signer);
+      setStatus("Connected ✅", true);
+
+      // tourist subject display
+      el("tSubject").textContent = account;
+    }
+
+    el("btnConnect").addEventListener("click", connectWallet);
+
+    // ===== Tourist JSON + hash =====
+    function generateJson() {
+      const obj = {
+        name: el("tName").value || "Tourist",
+        nationality: el("tNat").value || "—",
+        type: el("tType").value,
+        issuedTo: account || "0x...",
+        salt: el("tSalt").value || String(Date.now()),
+        issuedAtISO: new Date().toISOString()
+      };
+      el("tJson").value = JSON.stringify(obj, null, 2);
+    }
+    el("btnMake").addEventListener("click", generateJson);
+
+    function computeCredIdAndHash() {
+      if (!account) { alert("Connect wallet first"); return; }
+      const json = el("tJson").value.trim();
+      if (!json) { alert("Generate/paste credential JSON first"); return; }
+      const type = el("tType").value;
+      const salt = el("tSalt").value.trim() || "salt";
+      // credId = keccak256(subject + type + salt)
+      const credId = ethers.utils.keccak256(
+        ethers.utils.defaultAbiCoder.encode(["address","string","string"], [account, type, salt])
+      );
+      // hash = keccak256(utf8Bytes(json))
+      const hash = ethers.utils.keccak256(ethers.utils.toUtf8Bytes(json));
+      el("tCredId").textContent = credId;
+      el("tHash").textContent = hash;
+
+      // help issuer inputs
+      el("iSubject").value = account;
+      el("iCredId").value = credId;
+      el("iHash").value = hash;
+
+      // help verifier inputs
+      el("vSubject").value = account;
+      el("vCredId").value = credId;
+      el("vHash").value = hash;
+    }
+    el("btnHash").addEventListener("click", computeCredIdAndHash);
+
+    // ===== Consent Signature (tourist) =====
+    async function signApproval() {
+      if (!signer || !account) { alert("Connect wallet first"); return; }
+      const credId = el("tCredId").textContent.trim();
+      const verifier = el("tVerifierAddr").value.trim();
+      if (!credId.startsWith("0x") || credId.length !== 66) { alert("Compute credId first"); return; }
+      if (!verifier.startsWith("0x") || verifier.length !== 42) { alert("Enter verifier address"); return; }
+
+      const msg = `I approve verification of credId ${credId} for verifier ${verifier}`;
+      const sig = await signer.signMessage(msg);
+      el("tSig").value = sig;
+
+      // also auto-fill verifier tab
+      el("vVerifier").value = verifier;
+      el("vSig").value = sig;
+    }
+    el("btnSign").addEventListener("click", signApproval);
+
+    // ===== Issuer actions =====
+    function logIssuer(text) { el("issuerLog").textContent = text; }
+
+    async function setTrust(isTrusted) {
+      if (!contract) { alert("Connect wallet + contract first"); return; }
+      const issuerAddr = el("iIssuerAddr").value.trim();
+      if (!issuerAddr.startsWith("0x") || issuerAddr.length !== 42) { alert("Enter issuer address"); return; }
+      const tx = await contract.setTrustedIssuer(issuerAddr, isTrusted);
+      logIssuer("Transaction sent: " + tx.hash);
+      await tx.wait();
+      logIssuer((isTrusted ? "Trusted" : "Untrusted") + " issuer: " + issuerAddr);
+    }
+    el("btnTrust").addEventListener("click", () => setTrust(true));
+    el("btnUntrust").addEventListener("click", () => setTrust(false));
+
+    async function issue() {
+      if (!contract) { alert("Connect wallet + contract first"); return; }
+      const subject = el("iSubject").value.trim();
+      const credId = el("iCredId").value.trim();
+      const hash = el("iHash").value.trim();
+      const expStr = el("iExp").value.trim();
+      const exp = expStr ? parseInt(expStr, 10) : 0;
+
+      if (!subject.startsWith("0x") || subject.length !== 42) return alert("Bad subject");
+      if (!credId.startsWith("0x") || credId.length !== 66) return alert("Bad credId");
+      if (!hash.startsWith("0x") || hash.length !== 66) return alert("Bad hash");
+      if (Number.isNaN(exp) || exp < 0) return alert("Bad expiresAt");
+
+      const tx = await contract.issueCredential(credId, subject, hash, exp);
+      logIssuer("Issuing... tx: " + tx.hash);
+      await tx.wait();
+      logIssuer("Issued + anchored on-chain ✅ credId: " + credId)
+    }
+    el("btnIssue").addEventListener("click", issue);
+
+    async function revoke() {
+      if (!contract) { alert("Connect wallet + contract first"); return; }
+      const credId = el("iCredId").value.trim();
+      if (!credId.startsWith("0x") || credId.length !== 66) return alert("Bad credId");
+      const tx = await contract.revokeCredential(credId);
+      logIssuer("Revoking... tx: " + tx.hash);
+      await tx.wait();
+      logIssuer("Revoked ✅ credId: " + credId);
+    }
+    el("btnRevoke").addEventListener("click", revoke);
+
+    // ===== Verifier =====
+    async function fetchCredential() {
+      if (!contract) { alert("Connect wallet + contract first"); return; }
+      const credId = el("vCredId").value.trim();
+      if (!credId.startsWith("0x") || credId.length !== 66) return alert("Bad credId");
+      const c = await contract.getCredential(credId);
+      el("verifierOut").textContent = JSON.stringify(c, null, 2);
+    }
+    el("btnFetch").addEventListener("click", fetchCredential);
+
+    async function verifyAll() {
+      if (!contract) { alert("Connect wallet + contract first"); return; }
+      const subject = el("vSubject").value.trim();
+      const verifier = el("vVerifier").value.trim();
+      const credId = el("vCredId").value.trim();
+      const hash = el("vHash").value.trim();
+      const sig = el("vSig").value.trim();
+
+      if (!subject.startsWith("0x") || subject.length !== 42) return alert("Bad subject");
+      if (!verifier.startsWith("0x") || verifier.length !== 42) return alert("Bad verifier address");
+      if (!credId.startsWith("0x") || credId.length !== 66) return alert("Bad credId");
+      if (!hash.startsWith("0x") || hash.length !== 66) return alert("Bad hash");
+      if (!sig) return alert("Paste tourist signature");
+
+      // 1) verify tourist consent signature off-chain
+      const msg = `I approve verification of credId ${credId} for verifier ${verifier}`;
+      const recovered = ethers.utils.verifyMessage(msg, sig);
+      const consentOK = (recovered.toLowerCase() === subject.toLowerCase());
+
+      // 2) verify on-chain status
+      const res = await contract.verifyCredential(credId, hash);
+      const ok = res.ok;
+      const reason = res.reason;
+
+      el("verifierOut").innerHTML =
+        `Consent signature: <b class="${consentOK ? "" : "bad"}">${consentOK ? "VALID ✅" : "INVALID ❌"}</b><br/>` +
+        `On-chain check: <b class="${ok ? "" : "bad"}">${ok ? "VALID ✅" : "INVALID ❌"}</b> (${reason})`;
+    }
+    el("btnVerify").addEventListener("click", verifyAll);
+
+    // default json
+    el("tJson").value = JSON.stringify({ example: "Click Generate JSON" }, null, 2);
+  </script>
+</body>
+</html>
